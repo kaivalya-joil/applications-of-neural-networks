@@ -1,0 +1,370 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://hud.gd" id="1_hud"]
+
+[node name="HUD" type="CanvasLayer"]
+layer = 10
+script = ExtResource("1_hud")
+
+[node name="TopBar" type="PanelContainer" parent="."]
+anchors_preset = 10
+anchor_right = 1.0
+offset_bottom = 78.0
+grow_horizontal = 2
+
+[node name="Margin" type="MarginContainer" parent="TopBar"]
+layout_mode = 2
+theme_override_constants/margin_left = 18
+theme_override_constants/margin_top = 8
+theme_override_constants/margin_right = 18
+theme_override_constants/margin_bottom = 10
+
+[node name="Row" type="HBoxContainer" parent="TopBar/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 16
+alignment = 1
+
+[node name="ScoreBox" type="VBoxContainer" parent="TopBar/Margin/Row"]
+custom_minimum_size = Vector2(100, 0)
+layout_mode = 2
+theme_override_constants/separation = -4
+
+[node name="Caption" type="Label" parent="TopBar/Margin/Row/ScoreBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.68, 0.74, 0.84, 1)
+theme_override_font_sizes/font_size = 12
+text = "SCORE"
+
+[node name="ScoreValue" type="Label" parent="TopBar/Margin/Row/ScoreBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_font_sizes/font_size = 30
+text = "000"
+
+[node name="ProgressBox" type="VBoxContainer" parent="TopBar/Margin/Row"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+theme_override_constants/separation = 6
+
+[node name="MetaRow" type="HBoxContainer" parent="TopBar/Margin/Row/ProgressBox"]
+layout_mode = 2
+
+[node name="GoalLabel" type="Label" parent="TopBar/Margin/Row/ProgressBox/MetaRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.75, 0.82, 0.90, 1)
+theme_override_font_sizes/font_size = 12
+text = "GOAL: 500"
+
+[node name="SpeedValue" type="Label" parent="TopBar/Margin/Row/ProgressBox/MetaRow"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.98, 0.82, 0.28, 1)
+theme_override_font_sizes/font_size = 12
+text = "60 KM/H"
+horizontal_alignment = 2
+
+[node name="GoalBar" type="ProgressBar" parent="TopBar/Margin/Row/ProgressBox"]
+custom_minimum_size = Vector2(0, 14)
+layout_mode = 2
+max_value = 500.0
+show_percentage = false
+
+[node name="BestBox" type="VBoxContainer" parent="TopBar/Margin/Row"]
+custom_minimum_size = Vector2(100, 0)
+layout_mode = 2
+theme_override_constants/separation = -4
+
+[node name="Caption" type="Label" parent="TopBar/Margin/Row/BestBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.98, 0.82, 0.28, 1)
+theme_override_font_sizes/font_size = 12
+text = "BEST"
+horizontal_alignment = 2
+
+[node name="BestValue" type="Label" parent="TopBar/Margin/Row/BestBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.88, 0.42, 1)
+theme_override_font_sizes/font_size = 30
+text = "000"
+horizontal_alignment = 2
+
+[node name="ControlsHint" type="PanelContainer" parent="."]
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -126.0
+offset_top = -62.0
+offset_right = 126.0
+offset_bottom = -26.0
+grow_horizontal = 2
+grow_vertical = 0
+
+[node name="Margin" type="MarginContainer" parent="ControlsHint"]
+layout_mode = 2
+theme_override_constants/margin_left = 14
+theme_override_constants/margin_top = 6
+theme_override_constants/margin_right = 14
+theme_override_constants/margin_bottom = 6
+
+[node name="Label" type="Label" parent="ControlsHint/Margin"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.92, 0.95, 1, 0.95)
+theme_override_font_sizes/font_size = 14
+text = "← →  or  A / D  to steer"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="GameOverOverlay" type="ColorRect" parent="."]
+visible = false
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.04, 0.05, 0.09, 0.72)
+
+[node name="Center" type="CenterContainer" parent="GameOverOverlay"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Card" type="PanelContainer" parent="GameOverOverlay/Center"]
+custom_minimum_size = Vector2(360, 0)
+layout_mode = 2
+
+[node name="Margin" type="MarginContainer" parent="GameOverOverlay/Center/Card"]
+layout_mode = 2
+theme_override_constants/margin_left = 28
+theme_override_constants/margin_top = 26
+theme_override_constants/margin_right = 28
+theme_override_constants/margin_bottom = 26
+
+[node name="VBox" type="VBoxContainer" parent="GameOverOverlay/Center/Card/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="Title" type="Label" parent="GameOverOverlay/Center/Card/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.3, 0.3, 1)
+theme_override_font_sizes/font_size = 38
+text = "GAME OVER"
+horizontal_alignment = 1
+
+[node name="Subtitle" type="Label" parent="GameOverOverlay/Center/Card/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.75, 0.80, 0.88, 1)
+theme_override_font_sizes/font_size = 15
+text = "You hit an obstacle! Try again."
+horizontal_alignment = 1
+
+[node name="NewBestBadge" type="Label" parent="GameOverOverlay/Center/Card/Margin/VBox"]
+visible = false
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.84, 0.22, 1)
+theme_override_font_sizes/font_size = 16
+text = "★ NEW HIGH SCORE! ★"
+horizontal_alignment = 1
+
+[node name="StatsPanel" type="PanelContainer" parent="GameOverOverlay/Center/Card/Margin/VBox"]
+layout_mode = 2
+
+[node name="StatsVBox" type="VBoxContainer" parent="GameOverOverlay/Center/Card/Margin/VBox/StatsPanel"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="MarginTop" type="Control" parent="GameOverOverlay/Center/Card/Margin/VBox/StatsPanel/StatsVBox"]
+custom_minimum_size = Vector2(0, 2)
+layout_mode = 2
+
+[node name="ScoreRow" type="HBoxContainer" parent="GameOverOverlay/Center/Card/Margin/VBox/StatsPanel/StatsVBox"]
+layout_mode = 2
+
+[node name="SpacerL" type="Control" parent="GameOverOverlay/Center/Card/Margin/VBox/StatsPanel/StatsVBox/ScoreRow"]
+custom_minimum_size = Vector2(18, 0)
+layout_mode = 2
+
+[node name="Label" type="Label" parent="GameOverOverlay/Center/Card/Margin/VBox/StatsPanel/StatsVBox/ScoreRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.76, 0.82, 0.90, 1)
+theme_override_font_sizes/font_size = 16
+text = "SCORE"
+
+[node name="Value" type="Label" parent="GameOverOverlay/Center/Card/Margin/VBox/StatsPanel/StatsVBox/ScoreRow"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_font_sizes/font_size = 22
+text = "0"
+horizontal_alignment = 2
+
+[node name="SpacerR" type="Control" parent="GameOverOverlay/Center/Card/Margin/VBox/StatsPanel/StatsVBox/ScoreRow"]
+custom_minimum_size = Vector2(18, 0)
+layout_mode = 2
+
+[node name="BestRow" type="HBoxContainer" parent="GameOverOverlay/Center/Card/Margin/VBox/StatsPanel/StatsVBox"]
+layout_mode = 2
+
+[node name="SpacerL" type="Control" parent="GameOverOverlay/Center/Card/Margin/VBox/StatsPanel/StatsVBox/BestRow"]
+custom_minimum_size = Vector2(18, 0)
+layout_mode = 2
+
+[node name="Label" type="Label" parent="GameOverOverlay/Center/Card/Margin/VBox/StatsPanel/StatsVBox/BestRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.98, 0.82, 0.28, 1)
+theme_override_font_sizes/font_size = 16
+text = "BEST"
+
+[node name="Value" type="Label" parent="GameOverOverlay/Center/Card/Margin/VBox/StatsPanel/StatsVBox/BestRow"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.88, 0.42, 1)
+theme_override_font_sizes/font_size = 22
+text = "0"
+horizontal_alignment = 2
+
+[node name="SpacerR" type="Control" parent="GameOverOverlay/Center/Card/Margin/VBox/StatsPanel/StatsVBox/BestRow"]
+custom_minimum_size = Vector2(18, 0)
+layout_mode = 2
+
+[node name="MarginBottom" type="Control" parent="GameOverOverlay/Center/Card/Margin/VBox/StatsPanel/StatsVBox"]
+custom_minimum_size = Vector2(0, 2)
+layout_mode = 2
+
+[node name="RestartButton" type="Button" parent="GameOverOverlay/Center/Card/Margin/VBox"]
+custom_minimum_size = Vector2(0, 52)
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_font_sizes/font_size = 20
+text = "RESTART"
+
+[node name="WinOverlay" type="ColorRect" parent="."]
+visible = false
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.04, 0.08, 0.06, 0.72)
+
+[node name="Center" type="CenterContainer" parent="WinOverlay"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Card" type="PanelContainer" parent="WinOverlay/Center"]
+custom_minimum_size = Vector2(360, 0)
+layout_mode = 2
+
+[node name="Margin" type="MarginContainer" parent="WinOverlay/Center/Card"]
+layout_mode = 2
+theme_override_constants/margin_left = 28
+theme_override_constants/margin_top = 26
+theme_override_constants/margin_right = 28
+theme_override_constants/margin_bottom = 26
+
+[node name="VBox" type="VBoxContainer" parent="WinOverlay/Center/Card/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="Title" type="Label" parent="WinOverlay/Center/Card/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.84, 0.2, 1)
+theme_override_font_sizes/font_size = 42
+text = "YOU WIN!"
+horizontal_alignment = 1
+
+[node name="Subtitle" type="Label" parent="WinOverlay/Center/Card/Margin/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.76, 0.90, 0.82, 1)
+theme_override_font_sizes/font_size = 15
+text = "You reached 500 points!"
+horizontal_alignment = 1
+
+[node name="NewBestBadge" type="Label" parent="WinOverlay/Center/Card/Margin/VBox"]
+visible = false
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.84, 0.22, 1)
+theme_override_font_sizes/font_size = 16
+text = "★ NEW HIGH SCORE! ★"
+horizontal_alignment = 1
+
+[node name="StatsPanel" type="PanelContainer" parent="WinOverlay/Center/Card/Margin/VBox"]
+layout_mode = 2
+
+[node name="StatsVBox" type="VBoxContainer" parent="WinOverlay/Center/Card/Margin/VBox/StatsPanel"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="MarginTop" type="Control" parent="WinOverlay/Center/Card/Margin/VBox/StatsPanel/StatsVBox"]
+custom_minimum_size = Vector2(0, 2)
+layout_mode = 2
+
+[node name="ScoreRow" type="HBoxContainer" parent="WinOverlay/Center/Card/Margin/VBox/StatsPanel/StatsVBox"]
+layout_mode = 2
+
+[node name="SpacerL" type="Control" parent="WinOverlay/Center/Card/Margin/VBox/StatsPanel/StatsVBox/ScoreRow"]
+custom_minimum_size = Vector2(18, 0)
+layout_mode = 2
+
+[node name="Label" type="Label" parent="WinOverlay/Center/Card/Margin/VBox/StatsPanel/StatsVBox/ScoreRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.76, 0.82, 0.90, 1)
+theme_override_font_sizes/font_size = 16
+text = "FINAL SCORE"
+
+[node name="Value" type="Label" parent="WinOverlay/Center/Card/Margin/VBox/StatsPanel/StatsVBox/ScoreRow"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.38, 0.96, 0.60, 1)
+theme_override_font_sizes/font_size = 22
+text = "500"
+horizontal_alignment = 2
+
+[node name="SpacerR" type="Control" parent="WinOverlay/Center/Card/Margin/VBox/StatsPanel/StatsVBox/ScoreRow"]
+custom_minimum_size = Vector2(18, 0)
+layout_mode = 2
+
+[node name="BestRow" type="HBoxContainer" parent="WinOverlay/Center/Card/Margin/VBox/StatsPanel/StatsVBox"]
+layout_mode = 2
+
+[node name="SpacerL" type="Control" parent="WinOverlay/Center/Card/Margin/VBox/StatsPanel/StatsVBox/BestRow"]
+custom_minimum_size = Vector2(18, 0)
+layout_mode = 2
+
+[node name="Label" type="Label" parent="WinOverlay/Center/Card/Margin/VBox/StatsPanel/StatsVBox/BestRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.98, 0.82, 0.28, 1)
+theme_override_font_sizes/font_size = 16
+text = "BEST"
+
+[node name="Value" type="Label" parent="WinOverlay/Center/Card/Margin/VBox/StatsPanel/StatsVBox/BestRow"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.88, 0.42, 1)
+theme_override_font_sizes/font_size = 22
+text = "500"
+horizontal_alignment = 2
+
+[node name="SpacerR" type="Control" parent="WinOverlay/Center/Card/Margin/VBox/StatsPanel/StatsVBox/BestRow"]
+custom_minimum_size = Vector2(18, 0)
+layout_mode = 2
+
+[node name="MarginBottom" type="Control" parent="WinOverlay/Center/Card/Margin/VBox/StatsPanel/StatsVBox"]
+custom_minimum_size = Vector2(0, 2)
+layout_mode = 2
+
+[node name="PlayAgainButton" type="Button" parent="WinOverlay/Center/Card/Margin/VBox"]
+custom_minimum_size = Vector2(0, 52)
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_font_sizes/font_size = 20
+text = "PLAY AGAIN"
