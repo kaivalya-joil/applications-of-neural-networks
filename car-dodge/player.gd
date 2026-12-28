@@ -14,17 +14,37 @@ var ai_action: int = 1
 const START_POSITION := Vector2(300.0, 660.0)
 const HALF_WIDTH: float = 24.0
 const HALF_HEIGHT: float = 42.0
-const MIN_X: float = 96.0 + HALF_WIDTH
-const MAX_X: float = 504.0 - HALF_WIDTH
+const LANES := [160.0, 300.0, 440.0]
+const LANE_CHANGE_SPEED: float = 700.0
+
+var current_lane: int = 1
+var target_x: float = 300.0
 const MAX_TILT: float = 0.11
 
 var can_move: bool = true
 var _has_moved: bool = false
+func change_lane(direction: int) -> void:
+	if not can_move:
+		return
 
+	current_lane = clampi(current_lane + direction, 0, 2)
+	target_x = LANES[current_lane]
+	
+	
 
 func set_ai_action(action: int) -> void:
+	action = clampi(action, 0, 2)
+
+	# Only react when the action changes.
+	# Prevents repeated TCP messages from switching multiple lanes.
+	if action != ai_action:
+		if action == 0:
+			change_lane(-1)
+		elif action == 2:
+			change_lane(1)
+
 	ai_control_enabled = true
-	ai_action = clampi(action, 0, 2)
+	ai_action = action
 
 
 func disable_ai_control() -> void:
@@ -35,6 +55,8 @@ func disable_ai_control() -> void:
 func _ready() -> void:
 	add_to_group("player")
 	position = START_POSITION
+	current_lane = 1
+	target_x = LANES[current_lane]
 	queue_redraw()
 
 
@@ -42,6 +64,8 @@ func reset_player() -> void:
 	position = START_POSITION
 	velocity = Vector2.ZERO
 	rotation = 0.0
+	current_lane = 1
+	target_x = LANES[current_lane]
 	can_move = true
 	_has_moved = false
 	ai_action = 1
@@ -58,48 +82,38 @@ func _physics_process(delta: float) -> void:
 		rotation = lerpf(rotation, 0.0, clampf(12.0 * delta, 0.0, 1.0))
 		return
 
-	var direction: float
+	# Keyboard controls
+	if not ai_control_enabled:
+		if Input.is_action_just_pressed("move_left"):
+			change_lane(-1)
+		elif Input.is_action_just_pressed("move_right"):
+			change_lane(1)
 
-	if ai_control_enabled:
-		match ai_action:
-			0:
-				direction = -1.0
-			1:
-				direction = 0.0
-			2:
-				direction = 1.0
+	# Smooth movement towards the target lane
+	var distance := target_x - position.x
+
+	if absf(distance) < 1.0:
+		position.x = target_x
+		velocity.x = 0.0
 	else:
-		direction = Input.get_axis("move_left", "move_right")
+		velocity.x = signf(distance) * minf(
+			LANE_CHANGE_SPEED,
+			absf(distance) / delta
+		)
 
-	if direction != 0.0 and not _has_moved:
-		_has_moved = true
-		moved.emit()
-
-	var target_vx := direction * speed
-	var rate := acceleration if direction != 0.0 else friction
-
-	velocity.x = move_toward(velocity.x, target_vx, rate * delta)
 	velocity.y = 0.0
-
 	move_and_slide()
 
-	# Keep strictly inside the road boundary lines.
-	if position.x < MIN_X:
-		position.x = MIN_X
-		if velocity.x < 0.0:
-			velocity.x = 0.0
-	elif position.x > MAX_X:
-		position.x = MAX_X
-		if velocity.x > 0.0:
-			velocity.x = 0.0
-
-	# Lock vertical position to the player lane row.
+	# Lock vertical position
 	position.y = START_POSITION.y
 
-	# Subtle steering lean.
-	var target_rot := (velocity.x / speed) * MAX_TILT if speed > 0.0 else 0.0
-	rotation = lerpf(rotation, target_rot, clampf(14.0 * delta, 0.0, 1.0))
-
+	# Steering lean
+	var target_rot := (velocity.x / LANE_CHANGE_SPEED) * MAX_TILT
+	rotation = lerpf(
+		rotation,
+		target_rot,
+		clampf(14.0 * delta, 0.0, 1.0)
+	)
 
 func _draw() -> void:
 	# Soft headlight cones

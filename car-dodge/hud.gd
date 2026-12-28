@@ -50,27 +50,28 @@ func _unhandled_input(event: InputEvent) -> void:
 			_on_restart_pressed()
 
 
-func reset_hud(high_score: int, win_score: int) -> void:
+func reset_hud(high_score: int, target_score: int) -> void:
 	_overlay_active = false
 	game_over_overlay.visible = false
 	win_overlay.visible = false
 
 	goal_bar.min_value = 0
-	goal_bar.max_value = win_score
-	update_score(0, high_score, win_score)
+	goal_bar.max_value = target_score
+	update_score(0, high_score, target_score)
 	update_speed(280.0)
 
-	# Show subtle controls hint briefly at the start of a new run
 	_hint_hidden = false
+
 	if _hint_tween != null and _hint_tween.is_valid():
 		_hint_tween.kill()
+
 	controls_hint.visible = true
 	controls_hint.modulate.a = 1.0
+
 	_hint_tween = create_tween()
 	_hint_tween.tween_interval(3.8)
 	_hint_tween.tween_property(controls_hint, "modulate:a", 0.0, 0.7)
 	_hint_tween.tween_callback(func() -> void: controls_hint.visible = false)
-
 
 func fade_controls_hint() -> void:
 	if _hint_hidden or not controls_hint.visible:
@@ -83,18 +84,23 @@ func fade_controls_hint() -> void:
 	_hint_tween.tween_callback(func() -> void: controls_hint.visible = false)
 
 
-func update_score(score: int, high_score: int, win_score: int) -> void:
+func update_score(score: int, high_score: int, target_score: int) -> void:
 	score_value.text = "%03d" % score
 	best_value.text = "%03d" % high_score
-	goal_bar.max_value = win_score
+
+	goal_bar.max_value = target_score
 	goal_bar.value = score
 
-	# Smoothly transition progress bar color from emerald -> cyan -> gold near 500
-	var t := clampf(float(score) / float(max(win_score, 1)), 0.0, 1.0)
+	var t := clampf(float(score) / float(max(target_score, 1)), 0.0, 1.0)
+
 	if t < 0.65:
-		_goal_fill_style.bg_color = Color(0.18, 0.78, 0.45).lerp(Color(0.22, 0.78, 0.95), t / 0.65)
+		_goal_fill_style.bg_color = Color(0.18, 0.78, 0.45).lerp(
+			Color(0.22, 0.78, 0.95), t / 0.65
+		)
 	else:
-		_goal_fill_style.bg_color = Color(0.22, 0.78, 0.95).lerp(Color(1.0, 0.80, 0.18), (t - 0.65) / 0.35)
+		_goal_fill_style.bg_color = Color(0.22, 0.78, 0.95).lerp(
+			Color(1.0, 0.80, 0.18), (t - 0.65) / 0.35
+		)
 
 
 func update_speed(px_per_sec: float) -> void:

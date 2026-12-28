@@ -15,6 +15,7 @@ var tcp_server := TCPServer.new()
 var tcp_peer: StreamPeerTCP
 const TCP_PORT := 4242
 var tcp_buffer: String = ""
+var data_send_timer: float = 0.0
 
 # Road & lane layout (600 x 800 portrait viewport)
 const VIEWPORT_WIDTH: float = 600.0
@@ -59,6 +60,64 @@ var _confetti: Array[Dictionary] = []
 var _effects_active: bool = false
 
 
+# Send live game state to Python
+func _send_game_state() -> void:
+	if tcp_peer == null:
+		return
+
+	if tcp_peer.get_status() != StreamPeerTCP.STATUS_CONNECTED:
+		return
+
+	var game_status := ""
+
+	match state:
+		GameState.PLAYING:
+			game_status = "PLAYING"
+		GameState.GAME_OVER:
+			game_status = "GAME_OVER"
+		GameState.WIN:
+			game_status = "WIN"
+
+	var obstacle_data: Array[Dictionary] = []
+
+	for obstacle in obstacles_container.get_children():
+		if not obstacle.active:
+			continue
+
+		obstacle_data.append({
+			"x": obstacle.position.x,
+			"y": obstacle.position.y,
+			"type": obstacle.variant,
+			"half_height": obstacle.half_height
+		})
+
+	var game_data := {
+		"score": score,
+		"game_status": game_status,
+		"completed": state == GameState.WIN,
+		"defeated": state == GameState.GAME_OVER,
+
+		"player": {
+			"x": player.position.x,
+			"y": player.position.y,
+			"velocity_x": player.velocity.x
+		},
+
+		"walls": {
+			"left": ROAD_LEFT,
+			"right": ROAD_RIGHT
+		},
+
+		"obstacles": obstacle_data
+	}
+
+	var json_packet := JSON.stringify(game_data) + "\n"
+	var error := tcp_peer.put_data(json_packet.to_utf8_buffer())
+
+	if error != OK:
+		print("Failed to send game data: ", error)
+
+
 func move_left() -> void:
 	player.set_ai_action(0)
 
@@ -71,7 +130,6 @@ func stay() -> void:
 	player.set_ai_action(1)
 
 
-
 # Start TCP server
 func start_tcp_server() -> void:
 	var error := tcp_server.listen(TCP_PORT)
@@ -81,14 +139,19 @@ func start_tcp_server() -> void:
 	else:
 		print("TCP Server failed: ", error)
 
-func _process(_delta: float) -> void:
+
+func _process(delta: float) -> void:
 	_handle_tcp_connection()
+
+	data_send_timer += delta
+
+	if data_send_timer >= 0.05:
+		data_send_timer = 0.0
+		_send_game_state()
 
 
 func _handle_tcp_connection() -> void:
-
 	if tcp_peer == null:
-
 		if tcp_server.is_connection_available():
 			tcp_peer = tcp_server.take_connection()
 			tcp_buffer = ""
@@ -204,8 +267,10 @@ func _update_effects(delta: float) -> void:
 		var p: Dictionary = _popups[i]
 		p["life"] = float(p["life"]) - delta
 		p["pos"] = Vector2(p["pos"]) + Vector2(0.0, -52.0 * delta)
+
 		if float(p["life"]) <= 0.0:
 			_popups.remove_at(i)
+
 		dirty = true
 
 	for i in range(_sparks.size() - 1, -1, -1):
@@ -213,8 +278,10 @@ func _update_effects(delta: float) -> void:
 		s["life"] = float(s["life"]) - delta
 		s["pos"] = Vector2(s["pos"]) + Vector2(s["vel"]) * delta
 		s["vel"] = Vector2(s["vel"]) * pow(0.18, delta)
+
 		if float(s["life"]) <= 0.0:
 			_sparks.remove_at(i)
+
 		dirty = true
 
 	for i in range(_confetti.size() - 1, -1, -1):
@@ -222,8 +289,10 @@ func _update_effects(delta: float) -> void:
 		c["phase"] = float(c["phase"]) + delta * 5.0
 		var vx := float(c["vx"]) + sin(float(c["phase"])) * 24.0
 		c["pos"] = Vector2(c["pos"]) + Vector2(vx, float(c["vy"])) * delta
+
 		if Vector2(c["pos"]).y > VIEWPORT_HEIGHT + 24.0:
 			_confetti.remove_at(i)
+
 		dirty = true
 
 	if dirty or _effects_active:
@@ -246,6 +315,7 @@ func _on_spawn_timer_timeout() -> void:
 
 func _spawn_wave() -> void:
 	var double_chance := 0.30
+
 	if score >= 300:
 		double_chance = 0.70
 	elif score >= 100:
@@ -257,6 +327,7 @@ func _spawn_wave() -> void:
 
 	if desired_count == 2:
 		var open_lane := lanes[2]
+
 		if open_lane == _last_open_lane and _same_open_streak >= 2:
 			var swap_idx := _rng.randi_range(0, 1)
 			var tmp := lanes[2]
@@ -310,16 +381,20 @@ func _spawn_wave() -> void:
 func _pick_random_variant() -> int:
 	if _rng.randf() < 0.72:
 		return _rng.randi_range(OBSTACLE_SCRIPT.VariantType.SEDAN_BLUE, OBSTACLE_SCRIPT.VariantType.MUSCLE_PURPLE)
+
 	return _rng.randi_range(OBSTACLE_SCRIPT.VariantType.BARRICADE, OBSTACLE_SCRIPT.VariantType.BARRELS)
 
 
 func _is_lane_clear(lane: int, new_half_h: float) -> bool:
 	var lane_x := LANE_CENTERS[lane]
+
 	for child in obstacles_container.get_children():
 		if absf(child.position.x - lane_x) < LANE_WIDTH * 0.45:
 			var required_gap: float = new_half_h + child.half_height + MIN_VERTICAL_GAP
+
 			if absf(child.position.y - SPAWN_Y) < required_gap:
 				return false
+
 	return true
 
 
@@ -388,6 +463,7 @@ func _spawn_popup(pos: Vector2, text: String) -> void:
 		"life": 0.65,
 		"max_life": 0.65,
 	})
+
 	_effects_active = true
 
 
@@ -440,6 +516,7 @@ func _spawn_confetti() -> void:
 
 func _load_high_score() -> int:
 	var config := ConfigFile.new()
+
 	if config.load(HIGH_SCORE_PATH) != OK:
 		return 0
 
@@ -455,6 +532,7 @@ func _save_high_score(value: int) -> void:
 
 func _draw() -> void:
 	# Green grass verges
+	print("MAIN DRAW FUNCTION RUNNING")
 	draw_rect(Rect2(-20, -20, VIEWPORT_WIDTH + 40, VIEWPORT_HEIGHT + 40), Color(0.16, 0.50, 0.21, 1.0))
 	var grass_offset := fposmod(road_scroll, 80.0)
 	var stripe_col := Color(0.19, 0.56, 0.24, 1.0)

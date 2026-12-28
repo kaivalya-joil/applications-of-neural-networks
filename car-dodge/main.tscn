@@ -2,20 +2,20 @@
 
 [ext_resource type="Script" uid="uid://bahox3luvng5" path="res://main.gd" id="1_ig7tw"]
 [ext_resource type="PackedScene" uid="uid://dhitrlj4swqc1" path="res://player.tscn" id="2_player"]
-[ext_resource type="PackedScene" path="res://hud.tscn" id="3_hud"]
+[ext_resource type="PackedScene" uid="uid://cnp0jhl0fr46p" path="res://hud.tscn" id="3_hud"]
 
 [node name="main" type="Node2D" unique_id=1597550319]
 script = ExtResource("1_ig7tw")
 
-[node name="Obstacles" type="Node2D" parent="."]
+[node name="Obstacles" type="Node2D" parent="." unique_id=1249541468]
 
-[node name="player" parent="." instance=ExtResource("2_player")]
+[node name="player" parent="." unique_id=226116454 instance=ExtResource("2_player")]
 position = Vector2(300, 660)
 
-[node name="EffectsLayer" type="Node2D" parent="."]
+[node name="EffectsLayer" type="Node2D" parent="." unique_id=2125394091]
 z_index = 5
 
-[node name="SpawnTimer" type="Timer" parent="."]
+[node name="SpawnTimer" type="Timer" parent="." unique_id=1828507539]
 one_shot = true
 
-[node name="HUD" parent="." instance=ExtResource("3_hud")]
+[node name="HUD" parent="." unique_id=1999597835 instance=ExtResource("3_hud")]
