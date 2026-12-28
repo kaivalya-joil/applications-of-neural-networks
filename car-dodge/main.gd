@@ -1,3 +1,4 @@
+
 extends Node2D
 
 const OBSTACLE_SCENE: PackedScene = preload("res://obstacle.tscn")
@@ -8,6 +9,12 @@ enum GameState {
 	GAME_OVER,
 	WIN,
 }
+
+# TCP server for Python communication
+var tcp_server := TCPServer.new()
+var tcp_peer: StreamPeerTCP
+const TCP_PORT := 4242
+var tcp_buffer: String = ""
 
 # Road & lane layout (600 x 800 portrait viewport)
 const VIEWPORT_WIDTH: float = 600.0
@@ -45,11 +52,78 @@ var _last_open_lane: int = -1
 var _same_open_streak: int = 0
 var _rng := RandomNumberGenerator.new()
 
-# Lightweight procedural FX drawn in EffectsLayer (floating +10, crash sparks, win confetti)
+# Lightweight procedural FX
 var _popups: Array[Dictionary] = []
 var _sparks: Array[Dictionary] = []
 var _confetti: Array[Dictionary] = []
 var _effects_active: bool = false
+
+
+func move_left() -> void:
+	player.set_ai_action(0)
+
+
+func move_right() -> void:
+	player.set_ai_action(2)
+
+
+func stay() -> void:
+	player.set_ai_action(1)
+
+
+
+# Start TCP server
+func start_tcp_server() -> void:
+	var error := tcp_server.listen(TCP_PORT)
+
+	if error == OK:
+		print("AI Server listening on port ", TCP_PORT)
+	else:
+		print("TCP Server failed: ", error)
+
+func _process(_delta: float) -> void:
+	_handle_tcp_connection()
+
+
+func _handle_tcp_connection() -> void:
+
+	if tcp_peer == null:
+
+		if tcp_server.is_connection_available():
+			tcp_peer = tcp_server.take_connection()
+			tcp_buffer = ""
+			print("Python AI connected!")
+
+		return
+
+	tcp_peer.poll()
+
+	if tcp_peer.get_status() != StreamPeerTCP.STATUS_CONNECTED:
+		print("Python AI disconnected!")
+		tcp_peer = null
+		tcp_buffer = ""
+		return
+
+	var available := tcp_peer.get_available_bytes()
+
+	if available > 0:
+		var data := tcp_peer.get_data(available)
+
+		if data[0] != OK:
+			return
+
+		tcp_buffer += data[1].get_string_from_utf8()
+
+		while tcp_buffer.contains("\n"):
+			var newline_index := tcp_buffer.find("\n")
+			var message := tcp_buffer.substr(0, newline_index).strip_edges()
+			tcp_buffer = tcp_buffer.substr(newline_index + 1)
+
+			var action := message.to_int()
+
+			if message.is_valid_int() and action >= 0 and action <= 2:
+				player.set_ai_action(action)
+				print("AI action received: ", action)
 
 
 func _ready() -> void:
@@ -61,6 +135,9 @@ func _ready() -> void:
 	hud.restart_requested.connect(start_new_game)
 	player.moved.connect(hud.fade_controls_hint)
 	fx_layer.draw.connect(_draw_effects)
+
+	# Start Python communication server
+	start_tcp_server()
 
 	start_new_game()
 
@@ -80,7 +157,7 @@ func start_new_game() -> void:
 	_effects_active = false
 	position = Vector2.ZERO
 
-	# Remove existing obstacles immediately so lane clearance checks are clean right away
+	# Remove existing obstacles
 	for child in obstacles_container.get_children():
 		obstacles_container.remove_child(child)
 		child.queue_free()
@@ -101,8 +178,6 @@ func _physics_process(delta: float) -> void:
 		current_speed = move_toward(current_speed, target_speed, 90.0 * delta)
 		road_scroll = fposmod(road_scroll + current_speed * delta, 1600.0)
 
-		# Keep every active obstacle locked to the same smoothly ramping speed
-		# so faster vehicles never catch up and overlap slower ones ahead.
 		for child in obstacles_container.get_children():
 			child.speed = current_speed
 
@@ -119,7 +194,6 @@ func _physics_process(delta: float) -> void:
 	elif position != Vector2.ZERO:
 		position = Vector2.ZERO
 
-	# Update procedural effects
 	_update_effects(delta)
 
 
@@ -163,7 +237,6 @@ func _on_spawn_timer_timeout() -> void:
 
 	_spawn_wave()
 
-	# Scale wave interval inversely with speed so spacing stays fair and readable
 	var progress := clampf(float(score) / float(WIN_SCORE), 0.0, 1.0)
 	var target_gap := lerpf(320.0, 260.0, progress)
 	var wait_time := clampf(target_gap / maxf(current_speed, 1.0), 0.44, 1.15)
@@ -182,7 +255,6 @@ func _spawn_wave() -> void:
 	var lanes: Array[int] = [0, 1, 2]
 	lanes.shuffle()
 
-	# Avoid leaving the exact same single lane open 3+ waves in a row
 	if desired_count == 2:
 		var open_lane := lanes[2]
 		if open_lane == _last_open_lane and _same_open_streak >= 2:
@@ -191,6 +263,7 @@ func _spawn_wave() -> void:
 			lanes[2] = lanes[swap_idx]
 			lanes[swap_idx] = tmp
 			open_lane = lanes[2]
+
 		if open_lane == _last_open_lane:
 			_same_open_streak += 1
 		else:
@@ -202,10 +275,12 @@ func _spawn_wave() -> void:
 
 	var player_bottom_y: float = player.position.y + player.get_half_height()
 	var spawned := 0
+
 	for i in range(desired_count):
 		var lane := lanes[i]
 		var variant: int = _pick_random_variant()
 		var new_half_h: float = OBSTACLE_SCRIPT.get_visual_half_height_for(variant)
+
 		if not _is_lane_clear(lane, new_half_h):
 			continue
 
@@ -217,11 +292,11 @@ func _spawn_wave() -> void:
 		obs.passed_player.connect(_on_obstacle_passed)
 		spawned += 1
 
-	# Safety guarantee: never allow all 3 lanes to be blocked (already guaranteed since desired_count <= 2)
 	if spawned == 0:
 		for lane in lanes:
 			var fallback_variant: int = _pick_random_variant()
 			var fallback_hh: float = OBSTACLE_SCRIPT.get_visual_half_height_for(fallback_variant)
+
 			if _is_lane_clear(lane, fallback_hh):
 				var obs := OBSTACLE_SCENE.instantiate()
 				obstacles_container.add_child(obs)
@@ -233,7 +308,6 @@ func _spawn_wave() -> void:
 
 
 func _pick_random_variant() -> int:
-	# ~72% oncoming enemy cars, ~28% road obstacles
 	if _rng.randf() < 0.72:
 		return _rng.randi_range(OBSTACLE_SCRIPT.VariantType.SEDAN_BLUE, OBSTACLE_SCRIPT.VariantType.MUSCLE_PURPLE)
 	return _rng.randi_range(OBSTACLE_SCRIPT.VariantType.BARRICADE, OBSTACLE_SCRIPT.VariantType.BARRELS)
@@ -253,8 +327,8 @@ func _on_obstacle_passed(_obstacle: Area2D) -> void:
 	if state != GameState.PLAYING:
 		return
 
-	# Clamp so score stops at strictly 500
 	score = mini(score + SCORE_PER_OBSTACLE, WIN_SCORE)
+
 	if score > high_score:
 		high_score = score
 		is_new_best = true
@@ -302,6 +376,7 @@ func _trigger_win() -> void:
 func _freeze_gameplay() -> void:
 	spawn_timer.stop()
 	player.can_move = false
+
 	for child in obstacles_container.get_children():
 		child.active = false
 
@@ -323,10 +398,12 @@ func _spawn_crash_sparks(pos: Vector2) -> void:
 		Color(1.0, 0.25, 0.18),
 		Color(1.0, 0.98, 0.88),
 	]
+
 	for i in range(28):
 		var angle := _rng.randf_range(0.0, TAU)
 		var spd := _rng.randf_range(90.0, 340.0)
 		var life := _rng.randf_range(0.32, 0.65)
+
 		_sparks.append({
 			"pos": pos,
 			"vel": Vector2.from_angle(angle) * spd,
@@ -335,6 +412,7 @@ func _spawn_crash_sparks(pos: Vector2) -> void:
 			"life": life,
 			"max_life": life,
 		})
+
 	_effects_active = true
 
 
@@ -346,6 +424,7 @@ func _spawn_confetti() -> void:
 		Color(1.0, 0.34, 0.38),
 		Color(0.95, 0.95, 0.98),
 	]
+
 	for i in range(72):
 		_confetti.append({
 			"pos": Vector2(_rng.randf_range(10.0, VIEWPORT_WIDTH - 10.0), _rng.randf_range(-240.0, 60.0)),
@@ -355,6 +434,7 @@ func _spawn_confetti() -> void:
 			"size": Vector2(_rng.randf_range(6.0, 10.0), _rng.randf_range(4.0, 7.0)),
 			"color": colors[_rng.randi() % colors.size()],
 		})
+
 	_effects_active = true
 
 
@@ -362,6 +442,7 @@ func _load_high_score() -> int:
 	var config := ConfigFile.new()
 	if config.load(HIGH_SCORE_PATH) != OK:
 		return 0
+
 	var saved := int(config.get_value("scores", "high_score", 0))
 	return maxi(saved, 0)
 
@@ -373,17 +454,19 @@ func _save_high_score(value: int) -> void:
 
 
 func _draw() -> void:
-	# 1. Green grass verges with subtle alternating mowing stripes
+	# Green grass verges
 	draw_rect(Rect2(-20, -20, VIEWPORT_WIDTH + 40, VIEWPORT_HEIGHT + 40), Color(0.16, 0.50, 0.21, 1.0))
 	var grass_offset := fposmod(road_scroll, 80.0)
 	var stripe_col := Color(0.19, 0.56, 0.24, 1.0)
+
 	for i in range(-1, 12):
 		var gy := i * 80.0 + grass_offset
 		draw_rect(Rect2(0, gy, ROAD_LEFT - 12.0, 40.0), stripe_col)
 		draw_rect(Rect2(ROAD_RIGHT + 12.0, gy, VIEWPORT_WIDTH - ROAD_RIGHT - 12.0, 40.0), stripe_col)
 
-	# 2. Roadside trees & bushes scrolling smoothly
+	# Roadside trees and bushes
 	var tree_offset := fposmod(road_scroll, 200.0)
+
 	for i in range(-1, 6):
 		var base_y := i * 200.0 + tree_offset
 		_draw_tree(Vector2(34.0, base_y + 20.0), 21.0)
@@ -391,10 +474,11 @@ func _draw() -> void:
 		_draw_tree(Vector2(566.0, base_y + 90.0), 22.0)
 		_draw_bush(Vector2(548.0, base_y + 175.0), 11.0)
 
-	# 3. Red & white alternating racing curbs along road shoulders
+	# Racing curbs
 	var curb_offset := fposmod(road_scroll, 64.0)
 	var curb_red := Color(0.84, 0.20, 0.18, 1.0)
 	var curb_white := Color(0.94, 0.94, 0.95, 1.0)
+
 	for i in range(-1, 15):
 		var cy := i * 64.0 + curb_offset
 		draw_rect(Rect2(ROAD_LEFT - 12.0, cy, 12.0, 32.0), curb_red)
@@ -402,33 +486,35 @@ func _draw() -> void:
 		draw_rect(Rect2(ROAD_RIGHT, cy, 12.0, 32.0), curb_red)
 		draw_rect(Rect2(ROAD_RIGHT, cy + 32.0, 12.0, 32.0), curb_white)
 
-	# 4. Dark grey asphalt highway surface
+	# Asphalt
 	draw_rect(Rect2(ROAD_LEFT, -20, ROAD_WIDTH, VIEWPORT_HEIGHT + 40), Color(0.19, 0.21, 0.24, 1.0))
 
-	# Subtle tire-wear tracks inside each of the 3 lanes
 	var track_col := Color(0.15, 0.17, 0.20, 0.65)
+
 	for lane_x in LANE_CENTERS:
 		draw_rect(Rect2(lane_x - 28.0, -20, 14.0, VIEWPORT_HEIGHT + 40), track_col)
 		draw_rect(Rect2(lane_x + 14.0, -20, 14.0, VIEWPORT_HEIGHT + 40), track_col)
 
-	# Subtle asphalt speed streaks for smooth motion sensation
+	# Speed streaks
 	var streak_offset := fposmod(road_scroll, 160.0)
 	var streak_col := Color(0.28, 0.31, 0.36, 0.32)
+
 	for i in range(-1, 7):
 		var sy := i * 160.0 + streak_offset
 		draw_rect(Rect2(138.0, sy + 20.0, 3.0, 26.0), streak_col)
 		draw_rect(Rect2(318.0, sy + 95.0, 3.0, 22.0), streak_col)
 		draw_rect(Rect2(462.0, sy + 50.0, 3.0, 24.0), streak_col)
 
-	# 5. Solid white outer road boundary lines
+	# Outer road boundary lines
 	var white_line := Color(0.95, 0.96, 0.97, 0.95)
 	draw_rect(Rect2(ROAD_LEFT, -20, 6.0, VIEWPORT_HEIGHT + 40), white_line)
 	draw_rect(Rect2(ROAD_RIGHT - 6.0, -20, 6.0, VIEWPORT_HEIGHT + 40), white_line)
 
-	# 6. Scrolling white dashed lane markings separating the 3 lanes
+	# Lane markings
 	var dash_offset := fposmod(road_scroll, 80.0)
-	var div1_x := ROAD_LEFT + LANE_WIDTH - 3.0        # 227
-	var div2_x := ROAD_LEFT + LANE_WIDTH * 2.0 - 3.0  # 367
+	var div1_x := ROAD_LEFT + LANE_WIDTH - 3.0
+	var div2_x := ROAD_LEFT + LANE_WIDTH * 2.0 - 3.0
+
 	for i in range(-1, 12):
 		var dy := i * 80.0 + dash_offset
 		draw_rect(Rect2(div1_x, dy, 6.0, 42.0), white_line)
@@ -451,23 +537,24 @@ func _draw_bush(center: Vector2, radius: float) -> void:
 func _draw_effects() -> void:
 	var font := ThemeDB.fallback_font
 
-	# Floating +10 score popups
+	# Floating score popups
 	for p in _popups:
 		var alpha := clampf(float(p["life"]) / float(p["max_life"]), 0.0, 1.0)
 		var pos: Vector2 = p["pos"]
 		var text: String = p["text"]
 		var draw_pos := pos - Vector2(40.0, 0.0)
+
 		fx_layer.draw_string(font, draw_pos + Vector2(1.0, 2.0), text, HORIZONTAL_ALIGNMENT_CENTER, 80.0, 20, Color(0.0, 0.0, 0.0, alpha * 0.65))
 		fx_layer.draw_string(font, draw_pos, text, HORIZONTAL_ALIGNMENT_CENTER, 80.0, 20, Color(0.45, 1.0, 0.60, alpha))
 
-	# Crash impact sparks
+	# Crash sparks
 	for s in _sparks:
 		var alpha := clampf(float(s["life"]) / float(s["max_life"]), 0.0, 1.0)
 		var col: Color = s["color"]
 		col.a = alpha
 		fx_layer.draw_circle(s["pos"], float(s["size"]) * alpha, col)
 
-	# Win celebration confetti
+	# Win confetti
 	for c in _confetti:
 		var sz: Vector2 = c["size"]
 		var pos: Vector2 = c["pos"]

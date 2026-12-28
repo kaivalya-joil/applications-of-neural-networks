@@ -1,6 +1,11 @@
+
 extends CharacterBody2D
 
 signal moved
+
+# AI control
+var ai_control_enabled: bool = false
+var ai_action: int = 1
 
 @export var speed: float = 400.0
 @export var acceleration: float = 3600.0
@@ -9,12 +14,22 @@ signal moved
 const START_POSITION := Vector2(300.0, 660.0)
 const HALF_WIDTH: float = 24.0
 const HALF_HEIGHT: float = 42.0
-const MIN_X: float = 96.0 + HALF_WIDTH   # Inside left white road edge (90 + 6)
-const MAX_X: float = 504.0 - HALF_WIDTH  # Inside right white road edge (510 - 6)
+const MIN_X: float = 96.0 + HALF_WIDTH
+const MAX_X: float = 504.0 - HALF_WIDTH
 const MAX_TILT: float = 0.11
 
 var can_move: bool = true
 var _has_moved: bool = false
+
+
+func set_ai_action(action: int) -> void:
+	ai_control_enabled = true
+	ai_action = clampi(action, 0, 2)
+
+
+func disable_ai_control() -> void:
+	ai_control_enabled = false
+	ai_action = 1
 
 
 func _ready() -> void:
@@ -29,6 +44,7 @@ func reset_player() -> void:
 	rotation = 0.0
 	can_move = true
 	_has_moved = false
+	ai_action = 1
 	queue_redraw()
 
 
@@ -42,13 +58,26 @@ func _physics_process(delta: float) -> void:
 		rotation = lerpf(rotation, 0.0, clampf(12.0 * delta, 0.0, 1.0))
 		return
 
-	var direction := Input.get_axis("move_left", "move_right")
+	var direction: float
+
+	if ai_control_enabled:
+		match ai_action:
+			0:
+				direction = -1.0
+			1:
+				direction = 0.0
+			2:
+				direction = 1.0
+	else:
+		direction = Input.get_axis("move_left", "move_right")
+
 	if direction != 0.0 and not _has_moved:
 		_has_moved = true
 		moved.emit()
 
 	var target_vx := direction * speed
 	var rate := acceleration if direction != 0.0 else friction
+
 	velocity.x = move_toward(velocity.x, target_vx, rate * delta)
 	velocity.y = 0.0
 
@@ -67,13 +96,13 @@ func _physics_process(delta: float) -> void:
 	# Lock vertical position to the player lane row.
 	position.y = START_POSITION.y
 
-	# Subtle steering lean for responsive arcade feel.
+	# Subtle steering lean.
 	var target_rot := (velocity.x / speed) * MAX_TILT if speed > 0.0 else 0.0
 	rotation = lerpf(rotation, target_rot, clampf(14.0 * delta, 0.0, 1.0))
 
 
 func _draw() -> void:
-	# Soft headlight cones projecting ahead on the dark road
+	# Soft headlight cones
 	var left_beam := PackedVector2Array([
 		Vector2(-15, -40), Vector2(-6, -40), Vector2(-2, -135), Vector2(-34, -135)
 	])
@@ -99,10 +128,10 @@ func _draw() -> void:
 	_draw_round_rect(Rect2(-28, -14, 7, 5), Color(0.75, 0.12, 0.14, 1.0), 2, 2)
 	_draw_round_rect(Rect2(21, -14, 7, 5), Color(0.75, 0.12, 0.14, 1.0), 2, 2)
 
-	# Main chassis (crimson sports car)
+	# Main chassis
 	_draw_round_rect(Rect2(-23, -42, 46, 84), Color(0.86, 0.15, 0.17, 1.0), 12, 9)
 
-	# Subtle body highlight rim
+	# Body highlight
 	var body_style := StyleBoxFlat.new()
 	body_style.bg_color = Color(0.95, 0.24, 0.24, 1.0)
 	body_style.corner_radius_top_left = 10
@@ -111,15 +140,15 @@ func _draw() -> void:
 	body_style.corner_radius_bottom_right = 8
 	draw_style_box(body_style, Rect2(-20, -39, 40, 78))
 
-	# Hood crease shading
+	# Hood
 	_draw_round_rect(Rect2(-16, -34, 32, 22), Color(0.88, 0.18, 0.2, 0.65), 6, 3)
 
-	# Twin white racing stripes
+	# Racing stripes
 	var stripe_color := Color(0.97, 0.97, 0.98, 0.94)
 	draw_rect(Rect2(-5.5, -40, 4, 80), stripe_color)
 	draw_rect(Rect2(1.5, -40, 4, 80), stripe_color)
 
-	# Windshield (front, facing up)
+	# Windshield
 	_draw_round_rect(Rect2(-16, -18, 32, 16), Color(0.11, 0.19, 0.28, 1.0), 5, 2)
 	draw_line(Vector2(-12, -14), Vector2(-3, -6), Color(0.55, 0.78, 0.95, 0.45), 2.5)
 	draw_line(Vector2(-7, -15), Vector2(0, -8), Color(0.55, 0.78, 0.95, 0.28), 1.5)
@@ -127,12 +156,12 @@ func _draw() -> void:
 	# Rear window
 	_draw_round_rect(Rect2(-14, 14, 28, 11), Color(0.10, 0.16, 0.24, 1.0), 2, 4)
 
-	# Roof panel (partially covers racing stripes with subtle sheen)
+	# Roof panel
 	_draw_round_rect(Rect2(-15, -3, 30, 18), Color(0.76, 0.12, 0.14, 1.0), 3, 3)
 	draw_rect(Rect2(-5.5, -3, 4, 18), Color(0.92, 0.92, 0.95, 0.85))
 	draw_rect(Rect2(1.5, -3, 4, 18), Color(0.92, 0.92, 0.95, 0.85))
 
-	# Rear spoiler wing
+	# Rear spoiler
 	_draw_round_rect(Rect2(-20, 33, 40, 6), Color(0.16, 0.16, 0.20, 1.0), 2, 2)
 	draw_rect(Rect2(-17, 34, 34, 2), Color(0.86, 0.15, 0.17, 1.0))
 
